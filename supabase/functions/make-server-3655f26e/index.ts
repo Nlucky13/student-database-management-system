@@ -1113,6 +1113,196 @@ app.put("/fees/:id", async (c) => {
   }
 });
 
+// ============================================================
+// ANNOUNCEMENT ROUTES
+// ============================================================
+
+// Get all announcements (optionally filter by studentId)
+app.get("/announcements", async (c) => {
+  try {
+    const authResult = await verifyAuth(c.req.header('Authorization'));
+
+    if (authResult.error || !authResult.user) {
+      return c.json({ error: authResult.error }, 401);
+    }
+
+    const studentId = c.req.query('studentId');
+
+    let query = supabase
+      .from('announcements')
+      .select('*')
+      .order('date', { ascending: false });
+
+    // Filter by student if provided
+    if (studentId) {
+      query = query.or(`student_id.is.null,student_id.eq.${studentId}`);
+    }
+
+    const { data: announcements, error } = await query;
+
+    if (error) {
+      console.log(`Error fetching announcements: ${error.message}`);
+      return c.json({ error: 'Failed to fetch announcements' }, 500);
+    }
+
+    return c.json(announcements);
+
+  } catch (error: any) {
+    console.log(`Error in announcements route: ${error.message}`);
+    return c.json({ error: 'Internal server error' }, 500);
+  }
+});
+
+// Create announcement (admin/teacher only)
+app.post("/announcements", async (c) => {
+  try {
+    const authResult = await verifyAuth(c.req.header('Authorization'));
+
+    if (authResult.error || !authResult.user) {
+      return c.json({ error: authResult.error }, 401);
+    }
+
+    const role = getUserRole(authResult.user);
+    if (role !== 'admin' && role !== 'teacher') {
+      return c.json({ error: 'Access denied - admin or teacher role required' }, 403);
+    }
+
+    const announcementData = await c.req.json();
+    const { title, content, type, studentId } = announcementData;
+
+    if (!title || !content || !type) {
+      return c.json({ error: 'Title, content, and type are required' }, 400);
+    }
+
+    const { data: announcement, error } = await supabase
+      .from('announcements')
+      .insert({
+        title,
+        content,
+        type,
+        student_id: studentId || null,
+        date: new Date().toISOString(),
+        is_read: false,
+        created_at: new Date().toISOString()
+      })
+      .select()
+      .single();
+
+    if (error) {
+      console.log(`Error creating announcement: ${error.message}`);
+      return c.json({ error: 'Failed to create announcement' }, 500);
+    }
+
+    return c.json(announcement, 201);
+
+  } catch (error: any) {
+    console.log(`Error in create announcement route: ${error.message}`);
+    return c.json({ error: 'Internal server error' }, 500);
+  }
+});
+
+// Update announcement (admin/teacher only)
+app.put("/announcements/:id", async (c) => {
+  try {
+    const authResult = await verifyAuth(c.req.header('Authorization'));
+
+    if (authResult.error || !authResult.user) {
+      return c.json({ error: authResult.error }, 401);
+    }
+
+    const role = getUserRole(authResult.user);
+    if (role !== 'admin' && role !== 'teacher') {
+      return c.json({ error: 'Access denied - admin or teacher role required' }, 403);
+    }
+
+    const announcementId = c.req.param('id');
+    const updates = await c.req.json();
+
+    const { data: announcement, error } = await supabase
+      .from('announcements')
+      .update(updates)
+      .eq('id', announcementId)
+      .select()
+      .single();
+
+    if (error) {
+      console.log(`Error updating announcement: ${error.message}`);
+      return c.json({ error: 'Failed to update announcement' }, 500);
+    }
+
+    return c.json(announcement);
+
+  } catch (error: any) {
+    console.log(`Error in update announcement route: ${error.message}`);
+    return c.json({ error: 'Internal server error' }, 500);
+  }
+});
+
+// Delete announcement (admin only)
+app.delete("/announcements/:id", async (c) => {
+  try {
+    const authResult = await verifyAuth(c.req.header('Authorization'));
+
+    if (authResult.error || !authResult.user) {
+      return c.json({ error: authResult.error }, 401);
+    }
+
+    const role = getUserRole(authResult.user);
+    if (role !== 'admin') {
+      return c.json({ error: 'Access denied - admin role required' }, 403);
+    }
+
+    const announcementId = c.req.param('id');
+
+    const { error } = await supabase
+      .from('announcements')
+      .delete()
+      .eq('id', announcementId);
+
+    if (error) {
+      console.log(`Error deleting announcement: ${error.message}`);
+      return c.json({ error: 'Failed to delete announcement' }, 500);
+    }
+
+    return c.json({ message: 'Announcement deleted successfully' });
+
+  } catch (error: any) {
+    console.log(`Error in delete announcement route: ${error.message}`);
+    return c.json({ error: 'Internal server error' }, 500);
+  }
+});
+
+// Mark announcement as read
+app.patch("/announcements/:id/read", async (c) => {
+  try {
+    const authResult = await verifyAuth(c.req.header('Authorization'));
+
+    if (authResult.error || !authResult.user) {
+      return c.json({ error: authResult.error }, 401);
+    }
+
+    const announcementId = c.req.param('id');
+
+    const { data: announcement, error } = await supabase
+      .from('announcements')
+      .update({ is_read: true })
+      .eq('id', announcementId)
+      .select()
+      .single();
+
+    if (error) {
+      console.log(`Error marking announcement as read: ${error.message}`);
+      return c.json({ error: 'Failed to mark announcement as read' }, 500);
+    }
+
+    return c.json(announcement);
+
+  } catch (error: any) {
+    console.log(`Error in mark as read route: ${error.message}`);
+    return c.json({ error: 'Internal server error' }, 500);
+  }
+});
+
 // Health check endpoint
 app.get("/make-server-3655f26e/health", (c) => {
   return c.json({ status: "ok", message: "University Management System API is running" });

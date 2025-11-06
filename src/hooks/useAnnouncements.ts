@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getSupabaseClient } from '../utils/supabase/client';
+import * as api from '../utils/api';
 
 export interface Announcement {
   id: string;
@@ -11,8 +12,6 @@ export interface Announcement {
   studentId?: string; // Optional for student-specific announcements
 }
 
-const API_BASE_URL = 'http://localhost:8000';
-
 export function useAnnouncements(studentId?: string) {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -22,10 +21,7 @@ export function useAnnouncements(studentId?: string) {
   const fetchAnnouncements = async () => {
     try {
       setIsLoading(true);
-      const url = studentId ? `${API_BASE_URL}/announcements?studentId=${studentId}` : `${API_BASE_URL}/announcements`;
-      const response = await fetch(url);
-      if (!response.ok) throw new Error('Failed to fetch announcements');
-      const data = await response.json();
+      const data = await api.getAnnouncements(studentId);
       setAnnouncements(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch announcements');
@@ -72,13 +68,12 @@ export function useAnnouncements(studentId?: string) {
 
   const addAnnouncement = async (announcement: Omit<Announcement, 'id'>) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/announcements`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(announcement),
+      const data = await api.createAnnouncement({
+        title: announcement.title,
+        content: announcement.content,
+        type: announcement.type,
+        studentId: announcement.studentId,
       });
-      if (!response.ok) throw new Error('Failed to add announcement');
-      const data = await response.json();
       return data;
     } catch (err) {
       throw new Error(err instanceof Error ? err.message : 'Failed to add announcement');
@@ -87,13 +82,7 @@ export function useAnnouncements(studentId?: string) {
 
   const updateAnnouncement = async (id: string, updates: Partial<Announcement>) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/announcements/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updates),
-      });
-      if (!response.ok) throw new Error('Failed to update announcement');
-      const data = await response.json();
+      const data = await api.updateAnnouncement(id, updates);
       return data;
     } catch (err) {
       throw new Error(err instanceof Error ? err.message : 'Failed to update announcement');
@@ -102,10 +91,7 @@ export function useAnnouncements(studentId?: string) {
 
   const deleteAnnouncement = async (id: string) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/announcements/${id}`, {
-        method: 'DELETE',
-      });
-      if (!response.ok) throw new Error('Failed to delete announcement');
+      await api.deleteAnnouncement(id);
     } catch (err) {
       throw new Error(err instanceof Error ? err.message : 'Failed to delete announcement');
     }
@@ -113,11 +99,7 @@ export function useAnnouncements(studentId?: string) {
 
   const markAsRead = async (id: string) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/announcements/${id}/read`, {
-        method: 'PATCH',
-      });
-      if (!response.ok) throw new Error('Failed to mark announcement as read');
-      const data = await response.json();
+      const data = await api.markAnnouncementAsRead(id);
       return data;
     } catch (err) {
       throw new Error(err instanceof Error ? err.message : 'Failed to mark announcement as read');

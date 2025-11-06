@@ -252,3 +252,43 @@ export async function updateFee(feeId: string, updates: Record<string, any>) {
     body: JSON.stringify(updates),
   });
 }
+
+// ============================================================
+// ANNOUNCEMENT API
+// ============================================================
+
+export async function getAnnouncements(studentId?: string) {
+  const endpoint = studentId ? `/announcements?studentId=${studentId}` : '/announcements';
+  return apiRequest(endpoint);
+}
+
+export async function createAnnouncement(announcementData: {
+  title: string;
+  content: string;
+  type: 'general' | 'academic' | 'event' | 'urgent';
+  studentId?: string;
+}) {
+  return apiRequest('/announcements', {
+    method: 'POST',
+    body: JSON.stringify(announcementData),
+  });
+}
+
+export async function updateAnnouncement(announcementId: string, updates: Record<string, any>) {
+  return apiRequest(`/announcements/${announcementId}`, {
+    method: 'PUT',
+    body: JSON.stringify(updates),
+  });
+}
+
+export async function deleteAnnouncement(announcementId: string) {
+  return apiRequest(`/announcements/${announcementId}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function markAnnouncementAsRead(announcementId: string) {
+  return apiRequest(`/announcements/${announcementId}/read`, {
+    method: 'PATCH',
+  });
+}
